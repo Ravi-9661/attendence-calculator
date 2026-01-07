@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Student Attendance Tracker (useReducer)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    /* --- Simple, clean styling --- */
+    :root{
+      --bg: #f7f7fb;
+      --card: #ffffff;
+      --accent: #4f46e5;
+      --muted:#6b7280;
+      --ok:#059669;
+      --bad:#ef4444;
+    }
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+    body{margin:0;background:var(--bg);padding:28px; color:#111827}
+    .container{max-width:900px;margin:0 auto;background:var(--card);padding:22px;border-radius:12px;box-shadow:0 6px 20px rgba(15,23,42,0.06)}
+    h1{margin:0 0 12px;font-size:20px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+    button{cursor:pointer;border:0;padding:8px 12px;border-radius:8px;background:var(--accent);color:white;font-weight:600}
+    button.secondary{background:#e6e9ff;color:var(--accent);font-weight:700}
+    button.reset{background:#111827;color:white}
+    .students{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:18px}
+    .card{padding:12px;border-radius:10px;border:1px solid #eef2ff;background:linear-gradient(180deg, #fff, #fbfdff)}
+    .name{font-weight:700;margin-bottom:6px}
+    .small{font-size:13px;color:var(--muted)}
+    .actions{display:flex;gap:8px;margin-top:8px}
+    .present{background:var(--ok);color:#fff;border-radius:8px;padding:6px 8px;border:0}
+    .absent{background:var(--bad);color:#fff;border-radius:8px;padding:6px 8px;border:0}
+    table{width:100%;border-collapse:collapse;margin-top:6px}
+    th,td{padding:8px 10px;border-bottom:1px solid #eef2ff;text-align:left}
+    th{background:#fbfbff;color:var(--muted);font-weight:700}
+    .status-present{color:var(--ok);font-weight:700}
+    .status-absent{color:var(--bad);font-weight:700}
+    .summary{margin-top:10px;color:var(--muted);font-size:14px}
+    input[type="text"]{padding:8px;border-radius:8px;border:1px solid #e6e6e9;min-width:200px}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- React + ReactDOM + Babel (for JSX in the browser). For production you'd build with bundler. -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/babel-standalone@6.26.0/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useReducer, useState } = React;
+
+    // initial sample students
+    const initialStudents = [
+      { id: 1, name: "Alice Johnson", status: "UNKNOWN" },
+      { id: 2, name: "Ravi Kumar", status: "UNKNOWN" },
+      { id: 3, name: "Meera Patel", status: "UNKNOWN" },
+      { id: 4, name: "Jason Lee", status: "UNKNOWN" }
+    ];
+
+    // reducer actions: MARK_PRESENT, MARK_ABSENT, RESET, ADD_STUDENT, REMOVE_STUDENT
+    function reducer(state, action){
+      switch(action.type){
+        case "MARK_PRESENT":
+          return state.map(s => s.id === action.id ? { ...s, status: "PRESENT" } : s);
+        case "MARK_ABSENT":
+          return state.map(s => s.id === action.id ? { ...s, status: "ABSENT" } : s);
+        case "RESET":
+          return state.map(s => ({ ...s, status: "UNKNOWN" }));
+        case "ADD_STUDENT": {
+          const newId = state.length ? Math.max(...state.map(s=>s.id)) + 1 : 1;
+          return [...state, { id: newId, name: action.name, status: "UNKNOWN" }];
+        }
+        case "REMOVE_STUDENT":
+          return state.filter(s => s.id !== action.id);
+        default:
+          return state;
+      }
+    }
+
+    function App(){
+      const [students, dispatch] = useReducer(reducer, initialStudents);
+      const [newName, setNewName] = useState("");
+
+      const presentCount = students.filter(s => s.status === "PRESENT").length;
+      const absentCount  = students.filter(s => s.status === "ABSENT").length;
+
+      return (
+        <div className="container">
+          <h1>Student Attendance Tracker (useReducer)</h1>
+
+          <div className="controls">
+            <input
+              type="text"
+              placeholder="Add student name"
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+            />
+            <button
+              onClick={() => {
+                const trimmed = newName.trim();
+                if(trimmed === "") return alert("Enter a name.");
+                dispatch({ type: "ADD_STUDENT", name: trimmed });
+                setNewName("");
+              }}
+            >Add Student</button>
+
+            <button className="secondary"
+              onClick={() => {
+                // mark all unknown as present quickly
+                students.forEach(s => {
+                  if(s.status === "UNKNOWN") dispatch({ type: "MARK_PRESENT", id: s.id });
+                });
+              }}
+            >Mark All Unknown as Present</button>
+
+            <button className="reset" onClick={() => dispatch({ type: "RESET" })}>Reset All</button>
+          </div>
+
+          <div className="students">
+            {students.map(student => (
+              <div className="card" key={student.id}>
+                <div className="name">{student.name}</div>
+                <div className="small">ID: #{student.id}</div>
+                <div style={{marginTop:8}}>
+                  <span className={student.status==="PRESENT" ? "status-present" : student.status==="ABSENT" ? "status-absent" : "small"}>
+                    {student.status === "UNKNOWN" ? "Not marked" : student.status}
+                  </span>
+                </div>
+
+                <div className="actions">
+                  <button className="present" onClick={() => dispatch({ type: "MARK_PRESENT", id: student.id })}>MARK PRESENT</button>
+                  <button className="absent" onClick={() => dispatch({ type: "MARK_ABSENT", id: student.id })}>MARK ABSENT</button>
+                  <button style={{background:"#f3f4f6",color:"#111827",borderRadius:8,padding:"6px 8px"}} onClick={() => dispatch({ type: "REMOVE_STUDENT", id: student.id })}>Remove</button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <h3 style={{margin:"12px 0 6px"}}>Final Attendance List</h3>
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Name</th><th>Attendance</th></tr>
+              </thead>
+              <tbody>
+                {students.map(s => (
+                  <tr key={s.id}>
+                    <td>{s.id}</td>
+                    <td>{s.name}</td>
+                    <td>
+                      {s.status === "PRESENT" ? <span className="status-present">PRESENT</span> :
+                       s.status === "ABSENT"  ? <span className="status-absent">ABSENT</span> :
+                       <span className="small">Not marked</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="summary">
+              Present: <strong>{presentCount}</strong> · Absent: <strong>{absentCount}</strong> · Total: <strong>{students.length}</strong>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // mount
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
